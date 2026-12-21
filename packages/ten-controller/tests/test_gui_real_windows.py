@@ -643,7 +643,7 @@ def test_settings_and_runtime_cards_have_no_obsolete_not_implemented_claims(app)
 
 
 # ---------------------------------------------------------------- terminal (REAL proxy)
-def test_terminal_window_runs_a_command_through_a_real_authproxy(app):
+def test_terminal_window_runs_a_command_through_a_real_authproxy(app, monkeypatch):
     import socket
     from tek_runtime.authproxy import AuthProxy
     from tek_controller.views.terminal_window import TerminalWindow, _WS_AVAILABLE
@@ -652,6 +652,15 @@ def test_terminal_window_runs_a_command_through_a_real_authproxy(app):
     import os
     if not os.path.exists("/bin/bash"):
         pytest.skip("terminal endpoint spawns /bin/bash (Linux/Kaggle only)")
+
+    # Exercise the GUI/WebSocket path independently of Bubblewrap availability.
+    class TestSandbox:
+        def command(self):
+            return ["/bin/bash", "--norc", "--noprofile", "-i"]
+        def close(self):
+            pass
+
+    monkeypatch.setattr("tek_runtime.terminal_sandbox.TerminalSandbox", TestSandbox)
     with socket.socket() as s:
         if s.connect_ex(("127.0.0.1", 6080)) == 0:
             pytest.skip("port 6080 busy")

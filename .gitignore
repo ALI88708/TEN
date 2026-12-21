@@ -226,8 +226,9 @@ __marimo__/
 /tmp/tek-*
 /tmp/ten-*
 **/dist/*
-# Published per-platform install bundles are part of the repository
+# Published platform bundles and top-level release wheels are part of the repository
 !dist/platform/
+!dist/*.whl
 **/build/
 packages/*/*.egg-info/
 # Credentials and secrets — NEVER commit
