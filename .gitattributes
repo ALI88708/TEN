@@ -1,0 +1,12 @@
+# Normalize text files to LF so Linux/macOS installers stay runnable.
+* text=auto
+*.py text eol=lf
+*.md text eol=lf
+*.sh text eol=lf
+*.ps1 text eol=lf
+*.yml text eol=lf
+*.toml text eol=lf
+*.json text eol=lf
+*.ipynb text eol=lf
+*.cmd text eol=crlf
+*.whl binary

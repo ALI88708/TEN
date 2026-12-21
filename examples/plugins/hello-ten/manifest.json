@@ -1,0 +1,11 @@
+{
+  "id": "hello-ten",
+  "name": "Hello TEN",
+  "version": "1.0.0",
+  "author": "TEN project",
+  "description": "Demo: session status and your local QCOW2 library in one panel.",
+  "min_ten_version": "9.1.0",
+  "entry_point": "main.py:register",
+  "permissions": ["ui.register", "vm.read", "storage.read"],
+  "dependencies": []
+}

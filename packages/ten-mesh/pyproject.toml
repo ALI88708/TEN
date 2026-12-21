@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ten-mesh"
+version = "0.1.0"
+description = "TEN MESH local prototype: adaptive private routing and encrypted relays"
+requires-python = ">=3.11"
+dependencies = ["cryptography>=42"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["ten_mesh*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+addopts = "-ra"
+testpaths = ["tests"]
+markers = [
+  "multiprocess: real independent-process relay tests (not independent-host tests)",
+]

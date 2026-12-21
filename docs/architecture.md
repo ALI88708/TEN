@@ -1,28 +1,56 @@
-# TEK — Architecture (v0)
+# TEN — Architecture (V9)
 
-**Status:** Draft for review
-**Date:** 2026-10-30
-**Scope:** v0 prototype. This document does not describe the full product.
+**Status:** V9 implementation, with the v0 design baseline retained below
+**Date:** 2026-12-10
+**Scope:** Provider-independent Controller, Core, Runtime, execution, and media.
+
+## 0. Current V9 architecture
+
+TEN Core (`ten-core`) contains the capability model, TUEL, Provider Compatibility
+Layer, and provider adapters. It does not branch on Kaggle or any other provider
+name. `NotebookProviderAdapter` represents manual execution;
+`SSHProviderAdapter` uses system OpenSSH when available. Unknown capabilities
+remain unknown.
+
+TEN Runtime (`ten-runtime`) orchestrates the current environment through
+`TekSession`: resource/capability detection, safe allocation, QEMU with automatic
+KVM/TCG selection, QCOW2 storage, explicit session state, non-destructive
+watchdog recovery, a selected Cloudflare or relay tunnel, and the Auth Proxy.
+Authenticated routes cover descriptor, viewer, terminal, metrics, status, and
+serialized reset/shutdown/export operations. `guest.state=booting` does not claim
+the guest OS is ready.
+
+TEN Controller (`ten-controller`) is a Tk application. Its native Window VNC is a
+separate pywebview/WebView2 child process, not a browser tab and not an embedded
+Tk frame. The viewer receives a fresh single-use kickoff URL over stdin; the
+runtime's cookie-gated `/tek/viewer` page supplies the RFB credential to noVNC.
+Closing the viewer never stops the VM.
+
+Persistence remains explicit. A stopped VM's QCOW2 disk can be exported to a
+provider-side path. TEN never infers persistence from a file's presence during a
+running session. The v0 text below is retained for design history; V9 modules and
+provider rules in this section take precedence.
 
 ---
 
 ## 1. Purpose
 
-TEK (Temporary Environment on Kaggle) runs a temporary virtual machine inside a Kaggle
-notebook and exposes it to a desktop controller on the user's computer. The VM's CPU,
-RAM, and disk live in Kaggle. The local computer receives the screen and sends
-keyboard/mouse input. The VM is disposable by default, with an explicit export path.
+TEN (Temporary Environment for Notebooks) runs temporary virtual machines in a
+remote provider environment and exposes them to a desktop Controller. The VM's
+CPU, RAM, and disk stay with that provider. The local computer receives the
+screen and sends keyboard/mouse input. VMs are disposable by default, with an
+explicit export path. Kaggle is one integration target, not the architecture.
 
-TEK is not a permanent remote desktop, not a local hypervisor, and not a way to move
-Kaggle compute outside Kaggle.
+TEN is not a permanent remote desktop, not a local hypervisor, and not a way to
+bypass provider restrictions.
 
 ## 2. Invariants
 
 These hold for every milestone. A change to one of them is an architecture change, not
 an implementation detail.
 
-- **I1 — Compute locality.** VM execution, RAM, and disk stay in Kaggle. The local
-  machine is a thin client: display and input only.
+- **I1 — Compute locality.** VM execution, RAM, and disk stay in the selected
+  remote environment. The local machine is a thin client: display and input only.
 - **I2 — No hardcoded resources.** CPU, RAM, and writable disk are derived from the
   actual cgroup/container limits at runtime. No `4`, `30 GB`, or `20 GB` constants.
 - **I3 — No ISO redistribution.** The repository contains catalog metadata, never ISO
@@ -36,9 +64,9 @@ an implementation detail.
 - **I6 — Alpine is not a Windows proof.** The Alpine milestone proves infrastructure
   (QEMU TCG, display, input, tunnel, lifecycle). It says nothing about Windows 10 LTSC
   performance. Windows PE is a separate milestone; LTSC is a third.
-- **I7 — No speculative abstractions.** v0 uses concrete modules. Provider interfaces
-  (`Hypervisor`, `DisplayTransport`, `Tunnel`, `ControlChannel`) are introduced only
-  when a second implementation exists.
+- **I7 — No duplicate abstractions.** v0 used concrete modules. V9 has one Core,
+  one TUEL, one Provider Compatibility Layer, and the existing tunnel backend
+  abstraction. New providers use those interfaces rather than parallel layers.
 - **I8 — Session auth is independent of transport.** A 256-bit, short-lived token
   derived from the session secret gates the display endpoint. The tunnel hostname is
   never treated as a credential, and the VNC password is never the authentication
@@ -48,12 +76,12 @@ an implementation detail.
 
 ```
 ┌──────────────────────────────┐        ┌────────────────────────────────────────┐
-│ TEK Controller (local)       │        │ TEK Runtime (Kaggle notebook)          │
+│ TEN Controller (local)        │        │ TEN Runtime (notebook host)           │
 │                              │        │                                        │
-│  GUI (pywebview)             │        │  session.py ──► qemu.py ──► guest VM   │
-│  Kaggle API client           │        │       │            │                   │
-│  noVNC viewer (embedded)     │        │       │            └─ QCOW2 overlay   │
-│  local hardware detection    │        │       ├─ display.py (websockify+noVNC) │
+│  Tk GUI                    │        │  session.py ──► qemu.py ──► guest VM   │
+│  TUEL + provider adapters  │        │       │            │                   │
+│  Window VNC child process  │        │       │            └─ QCOW2 overlay   │
+│  local settings            │        │       ├─ display.py (websockify+noVNC) │
 └──────────────┬───────────────┘        │       ├─ tunnel.py  (cloudflared)      │
                │                        │       └─ control.py (descriptor)       │
                │  HTTPS/WSS (media)     └──────────────────┬─────────────────────┘
@@ -72,7 +100,7 @@ Two planes:
 
 ## 4. Components
 
-### 4.1 Runtime (Kaggle side)
+### 4.1 Runtime (notebook-host side)
 
 Entry point: a thin notebook cell imports `tek_runtime` and calls `main()`.
 
@@ -96,19 +124,18 @@ No base classes in v0. Each module is concrete and testable in isolation.
 
 | Module | Responsibility |
 |---|---|
-| `app.py` | pywebview window; local UI. |
-| `detect.py` | OS, architecture, decoder capabilities (informational in v0). |
-| `kaggle_api.py` | Create/update the private notebook; download exports later. |
-| `session.py` | Generate the secret, derive the auth token and password, fetch the descriptor, connect. |
-| `viewer/` | Embedded noVNC; injects the token at runtime, sets RFB credentials programmatically. |
-| `ui/` | Session form, status, export controls. |
+| `app.py` | Tk application, session actions, provider/environment state. |
+| `session.py` | Controller state machine, including disconnect/stopped/expiry. |
+| `viewer.py`, `viewer_host.py` | Native Window VNC child process and lifecycle. |
+| `connect.py` | Authenticated descriptor, metrics, status, viewer kickoff, and VM control clients. |
+| `views/`, `widgets/` | Dashboard, connection, settings, host metrics, and reusable UI primitives. |
 
 The controller never imports runtime code. It speaks only the protocol.
 
 ### 4.3 Catalog (separate repository)
 
 `tek-catalog` holds `isos.json` plus a JSON Schema. CI validates the schema, URL shape,
-and hash format. It never holds binaries. TEK fetches the catalog over HTTPS, caches it,
+and hash format. It never holds binaries. TEN fetches the catalog over HTTPS, caches it,
 and verifies each ISO against its SHA-256 when a hash is present. A user-supplied direct
 URL is a first-class path: download, hash, show the hash, require confirmation when the
 catalog had no expected value.
@@ -136,9 +163,9 @@ message schemas (v1 draft), error codes. See `docs/protocol.md`.
 
 - Windows 10 LTSC as a supported guest (M3, separate milestone).
 - WebRTC, relay-based control, audio, clipboard, USB, multi-monitor.
-- GPU passthrough (not possible from a Kaggle container).
+- GPU passthrough (not possible from a container-based notebook host).
 - Multi-session or multi-user operation.
-- Programmatic Kaggle session start (v0 starts the notebook in the Kaggle UI).
+- Programmatic session start (v0 starts the notebook in the provider's UI; no launch API is assumed).
 
 ## 6. Session lifecycle
 
@@ -162,7 +189,7 @@ States:
 | `lost` | No `ended` signal; the container likely died. | No export guaranteed |
 
 **Keepalive.** The notebook cell blocks on `session.wait()` so the kernel stays active.
-A watchdog thread checks QEMU every 15 s and writes `status.json` to `/kaggle/working`.
+A watchdog thread checks QEMU every 15 s and writes `status.json` to the export directory (`TEN_EXPORT_DIR`, else the working directory — see `tek_runtime.paths`).
 v0 does not auto-restart a dead QEMU; it reports and stops, to avoid crash loops.
 
 **Disconnect rule.** A viewer disconnect starts the grace timer. Reconnecting cancels it.
@@ -180,8 +207,8 @@ Inputs, all read at runtime:
   `cpu.cfs_quota_us` + `cpu.cfs_period_us` (v1).
 - **RAM:** `/sys/fs/cgroup/memory.max` (v2), `memory.limit_in_bytes` (v1),
   `MemAvailable` from `/proc/meminfo`.
-- **Disk:** `shutil.disk_usage()` plus a writable probe on `/kaggle/temp` and
-  `/kaggle/working`.
+- **Disk:** `shutil.disk_usage()` plus a writable probe on the scratch directory
+  (`TEN_SCRATCH` → `TMPDIR` → `/tmp`) and the export directory (`tek_runtime.paths`).
 - **GPU:** `nvidia-smi` presence. Informational only; the guest cannot use it.
 
 Derivation:
@@ -215,18 +242,18 @@ If `required` exceeds free writable space, the runtime refuses to start.
 Layout:
 
 ```
-/kaggle/input/<dataset>/base.qcow2          read-only base image (private dataset)
-/kaggle/temp/tek/<session>/overlay.qcow2    disposable overlay
-/kaggle/temp/tek/<session>/iso/             ISO cache
-/kaggle/working/tek-exports/<session>.qcow2 explicit export target
+<dataset>/base.qcow2                read-only base image (private dataset/mount)
+<scratch>/ten-disks/<session>.qcow2  disposable overlay (TEN_SCRATCH/TMPDIR//tmp)
+<scratch>/iso/                      ISO cache
+<export>/tek-exports/<session>.qcow2 explicit export target (TEN_EXPORT_DIR)
 ```
 
 Overlay creation:
 
 ```
 qemu-img create -f qcow2 \
-  -b /kaggle/input/<dataset>/base.qcow2 -F qcow2 \
-  /kaggle/temp/tek/<session>/overlay.qcow2
+  -b <dataset>/base.qcow2 -F qcow2 \
+  <scratch>/ten-disks/<session>.qcow2
 ```
 
 The base is never modified. The overlay grows with guest writes; free space is checked
@@ -236,8 +263,8 @@ before and during the session.
 
 ```
 qemu-img convert -O qcow2 -c -o compression_type=zstd \
-  overlay.qcow2 /kaggle/working/tek-exports/<session>.qcow2
-sha256sum /kaggle/working/tek-exports/<session>.qcow2
+  overlay.qcow2 <export>/tek-exports/<session>.qcow2
+sha256sum <export>/tek-exports/<session>.qcow2
 ```
 
 This merges the backing file into a standalone image. There is no incremental export in
@@ -273,13 +300,13 @@ after a clean guest shutdown".
 
 **Recovery:**
 
-1. Controller downloads the export with `kaggle kernels output` after the kernel stops,
+1. Controller downloads the export through the host's file-download mechanism after the kernel stops,
    or the user downloads it from the notebook UI.
 2. The user publishes it as a new private dataset version.
 3. The next session mounts that version as the base and creates a fresh overlay.
 4. No automatic merge. The user chooses which base to boot.
 
-**Limitations (to be measured in M0):** `/kaggle/working` capacity, private dataset
+**Limitations (to be measured in M0):** export-directory capacity, private dataset
 quota, upload/download time, export time, and the fact that a hard container death
 produces no export at all.
 
@@ -296,17 +323,29 @@ produces no export at all.
   decoder.
 - Keyboard and mouse are VNC events on the same WebSocket, behind the same auth gate.
 
+**Window VNC (V9) — native Windows viewer window.** The Controller's *Open Display*
+opens a dedicated top-level Windows window (pywebview / WebView2 in a child
+process), not a browser tab. The window loads a fresh single-use kickoff URL
+(stdin, never argv); the kickoff sets the session cookie and redirects to
+`/tek/viewer`. That endpoint requires the same cookie and renders the viewer page
+with the derived RFB password injected into noVNC's `RFB` client, so there is no
+manual VNC password prompt and no credential in any URL. The page is `no-store`
+with a nonce-gated CSP, and the kickoff redirect is `no-store` + `no-referrer`.
+QEMU, websockify, the tunnel and the cookie/Origin gates are unchanged; the window
+is a new client of the same media plane. Closing the window only exits the viewer
+process — it never stops the guest VM. Closing the Controller closes the window.
+
 **v1 — WebRTC.** H.264/VP9 with browser hardware decode is the reason local GPU
 detection exists. It needs TURN/UDP, because Cloudflare quick tunnels carry HTTP and
 WebSocket only. It is not part of v0.
 
-**Guest GPU.** None. A Kaggle container cannot pass its GPU through to a guest. The
+**Guest GPU.** None. A container-based notebook host cannot pass its GPU through to a guest. The
 runtime detects the GPU for reporting only; the guest renders in software.
 
 ## 10. Security
 
 **Threat model.** Tunnel hostname leakage; notebook output leakage; an observer at the
-tunnel provider; a compromised local machine; a compromised Kaggle account; an
+tunnel provider; a compromised local machine; a compromised notebook-host account; an
 unauthenticated scanner that guesses or learns a tunnel hostname.
 
 ### 10.1 Two independent factors
@@ -369,7 +408,7 @@ The descriptor is session data, not public output.
 - Logs redact `Authorization`, cookies, `Sec-WebSocket-Protocol`, and any `token` field.
 
 The tunnel hostname is the one routing datum that must be displayed, because v0 has no
-relay and Kaggle exposes no live output API. It grants nothing on its own.
+relay and the provider exposes no live output API. It grants nothing on its own.
 
 ### 10.4 Display authentication
 
@@ -397,8 +436,8 @@ does not have; the cookie is `SameSite=Strict`; `Origin` and `Sec-Fetch-Site` ar
 - Cloudflare terminates TLS. There is no end-to-end encryption; an observer at the edge
   can read the token in transit.
 - An 8-character VNC password is about 48 bits. It is a second layer, not a boundary.
-- A private notebook still stores the secret in Kaggle's notebook source.
-- A compromised Kaggle account or a public notebook defeats the model.
+- A private notebook still stores the secret in the provider's notebook source.
+- A compromised notebook-host account or a public notebook defeats the model.
 - No replay protection at the RFB layer. The 5–15 minute token window is the only replay
   bound, and only for tokens that already leaked.
 - The tunnel hostname is displayed, so assume an observer of the notebook UI knows it.
@@ -413,7 +452,7 @@ proxy to the edge.
 
 | Milestone | Proves | Does not prove | Exit criteria |
 |---|---|---|---|
-| **M0 — Constraints** | Kaggle limits, TCG boot, tunnel, session lifetime | Anything about Windows | `tek_constraints.json` produced; every measurement has a value or a documented timeout |
+| **M0 — Constraints** | Host limits, TCG boot, tunnel, session lifetime | Anything about Windows | `tek_constraints.json` produced; every measurement has a value or a documented timeout |
 | **M0b — QCOW2 storage** | Virtio-blk + QCOW2 read/write under TCG, integrity, export cost | Windows storage performance | Sequential and 4K numbers recorded; pattern read-back matches; `qemu-img check` clean after shutdown; a standalone export completes, hashes, and leaves the overlay untouched |
 | **M1 — Alpine infra** | QEMU TCG, resource detection, display, input, auth, export | Windows performance | Boot ≤ 180 s; first frame ≤ 120 s; keystroke visible ≤ 500 ms; unauthenticated request rejected; 30 min connected; reconnect after a 10 s network drop; export hash matches |
 | **M2 — Windows PE** | Windows boot path under TCG | LTSC desktop usability | PE reaches its shell ≤ 30 min (provisional, calibrated by M0/M0b); input works; 30 min stable |
@@ -428,28 +467,31 @@ storage results.
 - **Disk budget vs. a Windows image.** If writable space cannot hold a usable base plus
   overlay plus export, the LTSC path is not viable. Fallback: a lighter Linux desktop.
 - **TCG performance.** Windows 10 is the worst-case guest. Measure before promising.
-- **Session idle timeout.** If Kaggle stops an idle notebook while the user is only
+- **Session idle timeout.** If the provider stops an idle notebook while the user is only
   interacting through the tunnel, the product needs a keepalive or a documented limit.
 - **Tunnel longevity.** Quick tunnels may be recycled; measure over 60+ minutes.
 - **Dataset limits.** Private dataset size and quota determine the base-image strategy.
 - **Account/ToS risk.** An open-source release multiplies it. Document it; do not hide it.
 - **Catalog legality.** Metadata only; users supply media.
 
-## 13. Repository layout (v0)
+## 13. Repository layout (TEN V9)
 
 ```
-TEK/
-├── docs/{architecture,protocol,constraints}.md
+TEN/
+├── README.md
+├── docs/{architecture,protocol,constraints,e2e-verification,
+│        os-compatibility,provider-matrix,limitations,v9-final-report}.md
 ├── packages/
-│   ├── tek-protocol/tek_protocol/{messages,version}.py
-│   ├── tek-runtime/tek_runtime/{main,detect,plan,deps,storage,qemu,display,authproxy,tunnel,control,session}.py
-│   └── tek-controller/tek_controller/{app,detect,kaggle_api,session}.py
-│       └── viewer/ + ui/
-├── notebook/tek.ipynb                  # thin bootstrap (M1)
+│   ├── ten-core/ten_core/{core,tuel,capabilities,guests,providers/*}.py
+│   ├── ten-runtime/tek_runtime/{main,detect,plan,deps,disk,qemu,display,
+│   │                  authproxy,tunnel,tunnels/*,control,session,viewer,...}.py
+│   └── ten-controller/tek_controller/{app,connect,session,settings,viewer,
+│                       views/*,widgets/*,relay/*}.py
+├── notebook/ten_runtime.ipynb          # provider bootstrap (embedded wheels)
+├── spike/tek_spike.ipynb               # historical proof-of-concept
 ├── tools/constraints/tek_constraints.ipynb
-├── catalog/                            # schema + pointer to tek-catalog
-├── tests/{unit,contract,e2e}/
-└── .github/workflows/
+├── dist/*.whl                          # built wheels (regenerable)
+└── .gitignore
 ```
 
 The top-level split is unchanged from the approved structure. The internal provider

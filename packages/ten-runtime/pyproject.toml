@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ten-runtime"
+version = "9.1.0"
+requires-python = ">=3.10"
+description = "TEN Runtime — provider-independent remote QEMU session manager."
+readme = "README.md"
+license = { text = "MIT" }
+keywords = ["qemu", "virtualization", "remote-compute"]
+dependencies = ["ten-core>=9.0,<10"]
+
+[project.urls]
+Repository = "https://github.com/ALI88708/TEN"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["tek_runtime*"]
+
+[tool.setuptools.package-data]
+"tek_runtime" = ["py.typed"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "../ten-core"]
+testpaths = ["tests"]

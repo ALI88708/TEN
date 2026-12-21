@@ -1,0 +1,58 @@
+name: cross-platform-tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  test:
+    name: ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, label: Windows x64, shell: pwsh, display: native }
+          - {os: ubuntu-latest, label: Linux x86_64, shell: bash, display: xvfb }
+          - {os: macos-13, label: macOS Intel, shell: bash, display: native }
+          - {os: macos-14, label: macOS Apple Silicon, shell: bash, display: native }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          cache: pip
+      - name: Linux display dependencies
+        if: matrix.display == 'xvfb'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk gir1.2-webkit2-4.0 xvfb
+      - name: Install Python dependencies
+        run: python -m pip install pywebview psutil cryptography pytest pytest-timeout
+      - name: Install TEN packages
+        run: python -m pip install -e ./packages/ten-core -e ./packages/ten-controller -e ./packages/ten-runtime -e ./packages/ten-mesh
+      - name: Core tests
+        run: python -m pytest packages/ten-core -q --no-header -p no:cacheprovider -o addopts=""
+      - name: Controller tests (Windows/macOS)
+        if: matrix.display == 'native'
+        run: python -m pytest packages/ten-controller -q --no-header -p no:cacheprovider -o addopts="" --timeout=120
+      - name: Controller tests (Linux Xvfb)
+        if: matrix.display == 'xvfb'
+        run: xvfb-run -a python -m pytest packages/ten-controller -q --no-header -p no:cacheprovider -o addopts="" --timeout=120
+      - name: Runtime tests
+        run: python -m pytest packages/ten-runtime -q --no-header -p no:cacheprovider -o addopts="" --timeout=120
+      - name: MESH tests
+        run: python -m pytest packages/ten-mesh -q --no-header -p no:cacheprovider -o addopts="" --timeout=120
+      - name: Build platform bundles
+        run: python tools/build_platform_packages.py
+      - name: Upload per-platform test evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: ten-${{ matrix.label }}-bundle
+          path: dist/platform/
+          if-no-files-found: error

@@ -10,7 +10,7 @@ __pycache__/
 .Python
 build/
 develop-eggs/
-dist/
+dist/*
 downloads/
 eggs/
 .eggs/
@@ -219,18 +219,27 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# TEK-specific
+# TEN-specific
 *.iso
 *.qcow2
 *.img
 /tmp/tek-*
-**/dist/
+/tmp/ten-*
+**/dist/*
+# Published per-platform install bundles are part of the repository
+!dist/platform/
 **/build/
-packages/*/tek_*.egg-info/
+packages/*/*.egg-info/
 # Credentials and secrets — NEVER commit
 *.pem
 *.key
+TEN_SESSION_SECRET*
 TEK_SESSION_SECRET*
 # QEMU and tunnel logs
 tek-qemu.log
 tek-cloudflared.log
+
+# TEN API key material (never commit)
+.ten/
+apikeys.json
+*.env.local

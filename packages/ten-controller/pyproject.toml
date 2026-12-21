@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ten-controller"
+version = "9.1.0"
+description = "TEN Controller - provider-independent remote environment and VM management"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "ten-core>=9.0,<10",
+    # Per-session relay TLS identity (CA + server cert for frps/frpc pinning).
+    "cryptography>=42",
+    # Window VNC: the dedicated native Windows viewer window (WebView2 host).
+    # Windows-only; the viewer window is launched as a child process, so the
+    # controller itself never imports pywebview.
+    "pywebview>=6.2,<7; sys_platform == 'win32'",
+    "websocket-client>=1.8,<2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-timeout>=2"]
+
+[project.scripts]
+ten-controller = "tek_controller.__main__:main"
+tek-controller = "tek_controller.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["tek_controller*"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "../ten-core", "../ten-runtime"]
+testpaths = ["tests"]
+addopts = "-q"

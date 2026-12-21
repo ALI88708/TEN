@@ -1,6 +1,8 @@
-# TEK — Kaggle Constraints
+# TEN — Host Constraints (capability measurements)
 
-**Status:** measurement plan and results log
+**Status:** measurement plan and results log. Measurements below were taken on
+one notebook host as *evidence*, not as provider assumptions — re-measure on
+any new host with `TEN HOST DIAGNOSTICS` before relying on a number.
 **Rule:** no number in this document is a constant until it has a dated measurement.
 
 ---
@@ -90,7 +92,7 @@ The notebook uses no secrets. The tunnel serves a blank test page.
   lightweight Linux desktop, or a smaller Windows image with a documented limitation.
 - **TCG (C6/C7).** If Alpine needs more than 180 s to a login prompt, Windows will be
   much worse. Do not start the Windows milestones until the boot path is tuned.
-- **Session (C9).** If the session dies while idle before 60 minutes, TEK needs a
+- **Session (C9).** If the session dies while idle before 60 minutes, TEN needs a
   keepalive strategy or an explicit "session may end" warning. Measure before promising
   long work sessions.
 - **Tunnel (C8).** If quick tunnels are recycled or blocked, test a named tunnel or an

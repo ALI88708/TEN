@@ -1,0 +1,62 @@
+{
+  "classification": "LOCAL SINGLE-HOST BENCHMARK; NOT independent-host/provider",
+  "timestamp_utc": "2026-12-13T21:29:03.107853+00:00",
+  "platform": "Windows-10-10.0.19044-SP0",
+  "python": "3.14.6",
+  "cpu_count": 4,
+  "process_cpu_seconds": 0.5625,
+  "interactive_payload_bytes": 64,
+  "bulk_payload_bytes": 65536,
+  "interactive_samples": 10,
+  "bulk_samples": 3,
+  "direct_tls_identity_note": "self-signed TLS transport only; not identity parity",
+  "results": {
+    "direct_tls": {
+      "setup_ms": 50.086500006727874,
+      "rtt_ms": 0.22850000532343984,
+      "jitter_ms": 0.06488555388356668,
+      "interactive_failures": 0,
+      "bulk_failures": 0,
+      "bulk_mbps": 944.2093917429744,
+      "reconnect_ms": 5.067699938081205,
+      "samples": 13
+    },
+    "mesh_direct": {
+      "setup_ms": 20.81619994714856,
+      "rtt_ms": 0.36721000215038657,
+      "jitter_ms": 0.016980963361077128,
+      "interactive_failures": 0,
+      "bulk_failures": 0,
+      "bulk_mbps": 168.3089528430122,
+      "reconnect_ms": 5.957099958322942,
+      "samples": 13
+    },
+    "mesh_2_hop": {
+      "setup_ms": 27.011399972252548,
+      "rtt_ms": 0.8244600147008896,
+      "jitter_ms": 0.12685979565654365,
+      "interactive_failures": 0,
+      "bulk_failures": 0,
+      "bulk_mbps": 82.4732584039706,
+      "reconnect_ms": 17.34230003785342,
+      "samples": 13
+    },
+    "mesh_3_hop": {
+      "setup_ms": 28.642699937336147,
+      "rtt_ms": 1.042480010073632,
+      "jitter_ms": 0.04861610945581507,
+      "interactive_failures": 0,
+      "bulk_failures": 0,
+      "bulk_mbps": 67.7543919142943,
+      "reconnect_ms": 23.992400034330785,
+      "samples": 13
+    }
+  },
+  "not_run": [
+    "independent-host",
+    "real-provider",
+    "multi-container",
+    "Tor",
+    "WireGuard"
+  ]
+}

@@ -1,14 +1,14 @@
-# TEK Runtime Bootstrap - Corrected Design Review
+# TEN Runtime Bootstrap - Corrected Design Review
 
 **Status:** Corrected design document with mandatory fixes
 **Date:** 2026-10-30
-**Scope:** TEK Runtime implementation with strict compliance to requirements
+**Scope:** TEN Runtime implementation with strict compliance to requirements
 
 ---
 
 ## 1. Overview - Key Corrections Applied
 
-This design document implements the TEK Runtime Bootstrap with **mandatory corrections** addressing:
+This design document implements the TEN Runtime Bootstrap with **mandatory corrections** addressing:
 
 1. **Resource Planning**: No artificial minimums, measured-only allocation
 2. **QEMU**: Explicit KVM/TCG selection with proper QMP/HMP usage
@@ -657,7 +657,7 @@ def test_m0_constraints_measurement(self):
 ## 8. Project Rules Compliance
 
 1. ✅ **Do not modify README.md** - No changes made
-2. ✅ **Do not modify unrelated Controller files** - Only TEK Runtime modules created
+2. ✅ **Do not modify unrelated Controller files** - Only TEN Runtime modules created
 3. ✅ **Do not commit or push** - Design document only
 4. ✅ **Do not begin implementation** - Waiting for approval
 5. ✅ **Use existing architecture as source of truth** - All changes align with docs/

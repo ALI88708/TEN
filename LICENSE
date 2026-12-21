@@ -19,3 +19,22 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+THIRD-PARTY PROVIDER DISCLAIMER
+
+When using TEN (Temporary Environment for Notebooks), an independent tool that doesn't tie you to any particular service, remember that you're in the driver's seat when it comes to choosing and managing any external providers you might need. This means selecting your notebook, cloud computing, or infrastructure services entirely on your own.
+
+You're the one responsible for:
+
+- Picking your third-party provider and making sure your planned use of TEN aligns with their terms of service, policies, and any other relevant regulations.
+- Getting all the necessary approvals, accounts, or subscriptions.
+- Confirming that your TEN usage adheres to all the provider's requirements and any relevant laws.
+- Handling any consequences, like account suspensions, restrictions, or penalties, that might arise from your choice of provider.
+
+The folks who developed and contribute to TEN have no say over third-party providers, their rules, how they enforce them, or your personal choice of provider. They can't guarantee that any specific provider will allow you to use TEN or run certain tasks.
+
+As much as the law allows, the TEN developers and contributors aren't liable for any issues stemming from your selection or use of a third-party provider, including any breaches of their terms or policies.
+
+Just to be clear, this doesn't give you permission to get around any technical limitations, access controls, security measures, or legal obligations.

@@ -1,8 +1,8 @@
-# TEK Runtime Bootstrap - Complete Design Review
+# TEN Runtime Bootstrap - Complete Design Review
 
 **Status:** Comprehensive design document for implementation review
 **Date:** 2026-10-30
-**Scope:** Implementation of the minimal TEK Runtime capable of bootstrapping a temporary Kaggle-side session for Alpine TCG testing.
+**Scope:** Implementation of the minimal TEN Runtime capable of bootstrapping a temporary Kaggle-side session for Alpine TCG testing.
 
 ---
 
@@ -453,7 +453,7 @@ from tek_runtime import main
 
 # Kaggle notebook cell 2: Configuration (environment variable)
 import os
-os.environ['TEK_SESSION_SECRET'] = '32_random_bytes_base64url'
+os.environ['TEN_SESSION_SECRET'] = '32_random_bytes_base64url'
 
 # Kaggle notebook cell 3: Start bootstrap
 main()
@@ -743,7 +743,7 @@ qemu-img create -f qcow2 \
 
 **Section 4 - Session Descriptor:**
 - ✅ All required fields implemented
-- ✅ Schema `tek.session.v0`, protocol `tek/0`
+- ✅ Schema `ten.session.v9`, protocol `ten/9`
 - ✅ No secrets in descriptor
 - ✅ Authenticated endpoint `/tek/descriptor`
 
@@ -937,6 +937,6 @@ qemu-img create -f qcow2 \
 
 ---
 
-**Design Review Complete.** This document provides comprehensive technical specifications, architectural mapping, implementation planning, and risk assessment for the TEK Runtime Bootstrap milestone. All requirements from the existing architecture and protocol documentation are preserved while providing clear implementation guidance.
+**Design Review Complete.** This document provides comprehensive technical specifications, architectural mapping, implementation planning, and risk assessment for the TEN Runtime Bootstrap milestone. All requirements from the existing architecture and protocol documentation are preserved while providing clear implementation guidance.
 
 **Next Step:** Project Owner approval of design decisions before implementation begins.

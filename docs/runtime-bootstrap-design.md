@@ -1,25 +1,25 @@
-# TEK Runtime Bootstrap Design
+# TEN Runtime Bootstrap Design
 
 **Status:** Design document for implementation review
 **Date:** 2026-10-30
-**Scope:** Implementation of the minimal TEK Runtime capable of bootstrapping a temporary Kaggle-side session for Alpine TCG testing.
+**Scope:** Implementation of the minimal TEN Runtime capable of bootstrapping a temporary Kaggle-side session for Alpine TCG testing.
 
 ---
 
 ## 1. Purpose
 
-This design documents the minimal TEK Runtime implementation that:
+This design documents the minimal TEN Runtime implementation that:
 
 - Detects actual container/cgroup CPU, memory, and writable disk resources
 - Checks QEMU availability and reports capability limitations
 - Creates and manages isolated temporary session directories
 - Starts and monitors a minimal disposable QEMU test VM when environment supports it
-- Reports structured session status and errors compatible with TEK architecture
+- Reports structured session status and errors compatible with TEN architecture
 - Supports the three-line Kaggle startup experience
 
 ## 2. Verified Repository Facts
 
-From the existing TEK codebase and documentation:
+From the existing TEN codebase and documentation:
 
 ### 2.1 Architecture Structure (docs/architecture.md)
 
@@ -38,7 +38,7 @@ From the existing TEK codebase and documentation:
 
 ### 2.2 Protocol Constraints (docs/protocol.md)
 
-**Session descriptor (`tek/0`):**
+**Session descriptor (`ten/9`):**
 - Required fields: schema, protocol, session_id, created_at, expires_at, runtime_version, secret_fingerprint, display, resources, guest
 - No secrets in URLs, notebook output, or logs
 - Descriptor served over authenticated endpoint via bearer token
@@ -51,7 +51,7 @@ From the existing TEK codebase and documentation:
 
 ### 2.3 Controller Implementation
 
-Current TEK Controller (packages/tek-controller) shows:
+Current TEN Controller (packages/ten-controller) shows:
 - State machine with 6 states (Idle, Preparing, Connecting, Running, Stopping, Failed)
 - SessionModel that manages transitions and events
 - Security review completed: descriptor validation rejects malformed URLs without leaking supplied values
@@ -129,9 +129,9 @@ Current TEK Controller (packages/tek-controller) shows:
 ### 4.1 Runtime Package Layout
 
 ```
-TEK/
+TEN/
 ├── packages/
-│   └── tek-runtime/
+│   └── ten-runtime/
 │       ├── tek_runtime/
 │       │   ├── __init__.py                    # Package metadata
 │       │   ├── main.py                        # Entry point
@@ -607,4 +607,4 @@ class SessionSecret:
 
 ---
 
-**Design Review Required:** This implementation plan establishes the foundation for the TEK Runtime Bootstrap milestone. All changes must maintain compatibility with the existing TEK Controller implementation and protocol specifications.
+**Design Review Required:** This implementation plan establishes the foundation for the TEN Runtime Bootstrap milestone. All changes must maintain compatibility with the existing TEN Controller implementation and protocol specifications.
