@@ -23,8 +23,12 @@ class TerminalSandbox:
 
     @classmethod
     def _too_broad(cls, path: Path) -> bool:
-        value = str(path)
-        return value in cls._BROAD_PATHS or (path.parent == Path("/home"))
+        value = os.path.realpath(str(path))
+        broad = set(cls._BROAD_PATHS)
+        for item in cls._BROAD_PATHS:
+            broad.add(os.path.realpath(item))
+        home_roots = {"/home", os.path.realpath("/home")}
+        return value in broad or os.path.dirname(value) in home_roots
 
     def __init__(self, *, workspace: str | None = None, bwrap: str | None = None):
         self.workspace = Path(workspace or self._find_workspace()).resolve()
