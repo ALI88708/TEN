@@ -14,16 +14,16 @@ jobs:
       matrix:
         include:
           - {os: windows-latest, label: Windows x64, shell: pwsh, display: native }
-          - {os: ubuntu-latest, label: Linux x86_64, shell: bash, display: xvfb }
-          - {os: macos-13, label: macOS Intel, shell: bash, display: native }
-          - {os: macos-14, label: macOS Apple Silicon, shell: bash, display: native }
+          - {os: ubuntu-24.04, label: Linux x86_64, shell: bash, display: xvfb }
+          - {os: macos-15-intel, label: macOS Intel, shell: bash, display: native }
+          - {os: macos-15, label: macOS Apple Silicon, shell: bash, display: native }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
         shell: ${{ matrix.shell }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.14'
           cache: pip
@@ -31,7 +31,8 @@ jobs:
         if: matrix.display == 'xvfb'
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-tk gir1.2-webkit2-4.0 xvfb
+          sudo apt-get install -y python3-tk xvfb
+          sudo apt-get install -y gir1.2-webkit2-4.0 || sudo apt-get install -y gir1.2-webkit2-4.1
       - name: Install Python dependencies
         run: python -m pip install pywebview psutil cryptography pytest pytest-timeout
       - name: Install TEN packages
@@ -51,7 +52,7 @@ jobs:
       - name: Build platform bundles
         run: python tools/build_platform_packages.py
       - name: Upload per-platform test evidence
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ten-${{ matrix.label }}-bundle
           path: dist/platform/
