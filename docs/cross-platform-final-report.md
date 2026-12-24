@@ -1,5 +1,11 @@
 # TEN V9 Final — Cross-Platform Engineering & Network Reliability Report
 
+> **Status note (2026-12-24):** Sections 1–14 are preserved as written for
+> their original execution date (local runs only; CI was "prepared", not
+> executed, at that time). The CI execution that later occurred — including
+> the Controller threading warning and its fix — is recorded in the dated
+> addendum at the end of this document and in `docs/testing-status.md`.
+
 ## 1. Summary of changes
 
 - Added `tek_core.platform`, a Controller-side Platform Abstraction Layer for
@@ -158,3 +164,35 @@ release.
 5. Decide and implement macOS Keychain policy; sign/notarize distribution builds
    if required, then validate installation/uninstallation.
 6. Only then reassess production readiness; do not promote MESH automatically.
+
+## 15. Addendum (2026-12-24): CI execution evidence
+
+Sections 9 and 10 above state that CI had not been executed; that was true
+when this report was written and is kept for history. The subsequent CI
+evidence is:
+
+| Field | Value |
+|---|---|
+| Workflow | `.github/workflows/cross-platform.yml` (`cross-platform-tests`) |
+| Run | https://github.com/ALI88708/TEN/actions/runs/50830020768 (ID `50830020768`) |
+| Commit | `9d9ac6e9844c68e4c7023c13df3bec53ec7460fa` |
+| Date | 2026-12-21 |
+| Result | success on Windows x64, Linux x86_64, macOS Intel, macOS Apple Silicon — Core/Controller/Runtime/MESH tests plus platform bundle builds, Python 3.14 |
+| Artifacts | `ten-<platform>-bundle` for all four platforms |
+
+Recorded warnings and follow-up (not hidden):
+
+- Controller tests emitted `RuntimeError: main thread is not in main loop`
+  (worker threads calling `root.after()` outside a running `mainloop()`).
+  Root-caused to CPython `_tkinter.WaitForMainloop` and fixed on the
+  gap-assessment branch by `tek_controller/uimarshal.py` (commit `d71194c`)
+  with a CI tripwire (`tests/conftest.py`) that fails the run naming the
+  offending test/thread, plus headless (`tests/test_uimarshal.py`) and
+  real-Tk (`tests/test_ui_thread_safety.py`) regression tests.
+- GitHub annotation: macOS arm64 runner capacity may cause queue delays.
+
+Scope limits of this evidence: CI green does not change any status in
+section 4 to Verified, does not cover physical-host behavior (sections 10
+and 12 remain in force), and does not execute real QEMU guests, real
+SENTRY kernel tests, or provider bootstraps. See `docs/testing-status.md`
+for the three-way separation of CI, local, and physical-host evidence.
