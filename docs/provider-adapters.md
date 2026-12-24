@@ -72,8 +72,9 @@ registry.register(MyHostAdapter())
 ```
 
 Registering this adapter requires **zero changes to TEN Core** — that is the
-acceptance test for the layer (`tests/test_provider_independence.py` proves
-it with a mock adapter).
+acceptance test for the layer (`tests/test_core_provider_independence.py`
+proves it statically, and `tests/test_provider_acceptance.py` runs every
+shipped adapter through one shared contract).
 
 ## Capability domains the layer covers
 
@@ -147,5 +148,7 @@ Controller treats it identically.
 - [ ] Constraints (root, install, KVM, persistence, network) reported as
       capabilities with reasons.
 - [ ] A test that registers the adapter and asserts Core needs no change.
+- [ ] Passes the cross-adapter acceptance suite
+      (`tests/test_provider_acceptance.py`) unchanged.
 - [ ] No claim of "supported" without an executed test — evidence classes
       in `docs/provider-matrix.md` apply.

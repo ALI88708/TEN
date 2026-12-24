@@ -25,6 +25,8 @@ FORBIDDEN_TOKENS = (
     "UserSecretsClient",
     "google.colab",
     "/kaggle",
+    "import oci",
+    "oci.core.",
 )
 
 
