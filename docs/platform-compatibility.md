@@ -16,7 +16,7 @@ implementation is claimed.
 | API Key Manager | **Verified incl. real DPAPI** | Partial: file permissions | Partial: file permissions, no Keychain | Partial: file permissions, no Keychain |
 | Plugins | Verified local tests | Partial | Partial | Partial |
 | SENTRY | N/A Controller-side | Partial: Linux Runtime only; real kernel test pending | **Unsupported** | **Unsupported** |
-| TEN MESH | Locally validated prototype | Same prototype | Same prototype | Same prototype |
+| TEN MESH | Locally validated prototype (security review 2026-12-24: `docs/mesh-security-review.md`) | Same prototype | Same prototype | Same prototype |
 | Windows ARM64 | **Unverified** | — | — | — |
 
 BSD is out of scope.
@@ -34,6 +34,14 @@ BSD is out of scope.
   fixed on the gap-assessment branch (`tek_controller/uimarshal.py`,
   commit `d71194c`) with a CI tripwire and regression tests — see
   `docs/testing-status.md`.
+- Gap-assessment branch run
+  https://github.com/ALI88708/TEN/actions/runs/51574974238 (run ID
+  `51574974238`), commit `1fca698`, executed 2026-12-24: all seven jobs
+  green — the 4-OS matrix on Python 3.14 plus the new `python-compat` job
+  (Python 3.11/3.12/3.13, Linux). One first-attempt Windows "Runtime
+  tests" failure had no corresponding code change and passed on rerun; it
+  is recorded as an apparent runner flake in `docs/testing-status.md`,
+  not as a fixed defect.
 - CI success is evidence of automated-suite execution on hosted runners
   only. It does **not** move any row above to `Verified`: `Verified` still
   means executed on a real available host, and physical-host verification

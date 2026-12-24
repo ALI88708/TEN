@@ -42,7 +42,10 @@ class MeshApplication:
             self._claim_session(route_id)
             hello = message["hello"]
             client_id = hello["node_id"]
-            _verify_hello(identity_public(self.directory.descriptor(client_id)), hello)
+            # Revocation and trust are re-checked here: a node revoked after
+            # opening its relay connection must not establish new E2E sessions.
+            client_descriptor = self.directory.require_unrevoked(client_id)
+            _verify_hello(identity_public(client_descriptor), hello)
             server_hello, private = _fresh_hello(self.identity, "server")
             server_hello.pop("signature")
             server_hello["signature"] = b64(self.identity.sign(

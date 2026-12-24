@@ -254,3 +254,17 @@ executed against the real CLI; it is **not** recorded as a verified OCI
 provider. Live-tenancy `inspect()`/`execute()` verification is PENDING on a
 credentialed host, consistent with the rule that a provider name in code or
 docs never equals provider support.
+
+## 7. MESH security review (step 9 gate)
+
+- The V9.1.0 plan sequences MESH work as "separately after security
+  review". The review was executed 2026-12-24 over the full `ten_mesh`
+  package and is documented in `docs/mesh-security-review.md`
+  (evidence: `packages/ten-mesh` suite 44 passed on Python 3.11.2,
+  including the new revocation/trust regression for endpoint E2E
+  handshakes).
+- One gap was found and fixed (endpoint E2E handshake now uses
+  `require_unrevoked`); residual risks and promotion gates are listed in
+  the review. **MESH remains a prototype and carries no production
+  traffic; AuthProxy/Cloudflare/FRP remain the default transport.** No
+  MESH production-readiness claim is made.

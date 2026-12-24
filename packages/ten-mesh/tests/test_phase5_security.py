@@ -9,6 +9,7 @@ from ten_mesh.models import MeshError, PrivacyLevel
 from ten_mesh.relay import RelayServer
 from ten_mesh.route import MeshApplication
 from ten_mesh.routing import AdaptiveRouteEngine, RouteStabilizer
+from ten_mesh.transport import _fresh_hello
 
 
 def test_self_declared_verified_is_not_operator_verified_trust():
@@ -100,3 +101,34 @@ def test_handshake_replay_guard_rejects_duplicate_nonces():
     with pytest.raises(MeshError) as exc:
         relay._claim_hello(hello)
     assert exc.value.code == "REPLAYED_HANDSHAKE"
+
+
+def test_e2e_handshake_refuses_revoked_or_untrusted_client():
+    """Security review regression: a node revoked after opening its relay
+    connection must not be able to establish NEW endpoint E2E sessions
+    (the endpoint used to look the client up with descriptor() instead of
+    require_unrevoked())."""
+    client = NodeIdentity(host="127.0.0.1", port=0)
+    endpoint = NodeIdentity(host="127.0.0.1", port=0)
+    directory = NodeDirectory()
+    directory.register(client.descriptor(), trusted=True)
+    directory.register(endpoint.descriptor(), trusted=True)
+    application = MeshApplication(endpoint, directory)
+
+    hello, _private = _fresh_hello(client, "client")
+    request = {"type": "e2e_client_hello", "hello": hello}
+    established = application("a" * 32, request)
+    assert established["type"] == "e2e_server_hello"
+
+    directory.revoke(client.node_id)
+    with pytest.raises(MeshError) as exc:
+        application("b" * 32, request)
+    assert exc.value.code == "UNAUTHORIZED_NODE"
+
+    # A registered-but-untrusted node is refused the same way.
+    stranger = NodeIdentity(host="127.0.0.1", port=0)
+    directory.register(stranger.descriptor(), trusted=False)
+    stranger_hello, _ = _fresh_hello(stranger, "client")
+    with pytest.raises(MeshError) as exc:
+        application("c" * 32, {"type": "e2e_client_hello", "hello": stranger_hello})
+    assert exc.value.code == "UNAUTHORIZED_NODE"
