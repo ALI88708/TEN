@@ -268,3 +268,21 @@ docs never equals provider support.
   the review. **MESH remains a prototype and carries no production
   traffic; AuthProxy/Cloudflare/FRP remain the default transport.** No
   MESH production-readiness claim is made.
+
+### CI record: gap-assessment branch final state (2026-12-24)
+
+- Run https://github.com/ALI88708/TEN/actions/runs/51609471320
+  (run ID `51609471320`, commit `1c2e584`, attempt 3): **all seven jobs
+  green** — Windows x64, Linux x86_64, macOS Intel, macOS Apple Silicon
+  (4-OS matrix on Python 3.14) and Python 3.11/3.12/3.13 Linux.
+- The Windows "Core tests" job failed on three intermediate runs
+  (`51600557454`, `51601291738`, `51602457528`) with a real test defect:
+  an assertion compared `str(Path(...))` against the POSIX literal
+  `"/home/audit/.oci"`, which is backslash-native on Windows. Fixed in
+  `1c2e584` by comparing as paths; the suite also passes locally with the
+  `oci` CLI absent (53 passed / 4 skipped) and present (54 / 3).
+- macOS Apple Silicon was cancelled twice by runner infrastructure before
+  executing any step (attempt 1 both mac jobs; attempt 2 Apple Silicon),
+  while macOS Intel, all Linux jobs and Windows succeeded. Attempt 3 ran
+  Apple Silicon green. Cancellations carried no failing step and are
+  recorded as runner-infrastructure events, not test results.
