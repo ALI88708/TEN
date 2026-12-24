@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import shutil
+
 import pytest
 
 from tek_core.capabilities import CapabilityLevel, Feature
 from tek_core.providers.base import ProviderError
 from tek_core.providers.notebook import NotebookProviderAdapter
+from tek_core.providers.oci import OCIProviderAdapter
 from tek_core.providers.registry import ProviderRegistry
 from tek_core.providers.ssh import SSHProviderAdapter
 from tek_core.tuel import ExecutionRequest, ExecutionResult, ExecutionStatus
@@ -107,3 +110,90 @@ def test_ssh_adapter_reports_unavailable_when_no_ssh_client_exists():
     with pytest.raises(ProviderError) as exc:
         adapter.execute(ExecutionRequest(argv=("uname",)))
     assert exc.value.code == "SSH_UNAVAILABLE"
+
+
+# --- OCI adapter (official OCI CLI as the real local client) ---
+
+
+def test_oci_adapter_reports_unavailable_without_cli():
+    adapter = OCIProviderAdapter(
+        "oci-tenancy-a", "OCI Tenancy A", oci_path=None, tuel=FakeTuel(),
+    )
+    caps = adapter.inspect()
+    assert caps.execution_method == "oci-cli"
+    assert caps.level(Feature.API) is CapabilityLevel.UNAVAILABLE
+    assert caps.level(Feature.EXECUTION) is CapabilityLevel.UNAVAILABLE
+    assert not caps.supports(Feature.API)
+    assert any("oci" in item.lower() for item in caps.limitations)
+    with pytest.raises(ProviderError) as exc:
+        adapter.execute(ExecutionRequest(argv=("ce", "instance", "list")))
+    assert exc.value.code == "OCI_UNAVAILABLE"
+
+
+def test_oci_cli_presence_does_not_prove_api_or_execution():
+    adapter = OCIProviderAdapter(
+        "oci-tenancy-a", "OCI Tenancy A",
+        oci_path="/usr/bin/oci", config_dir="/nonexistent/oci-config",
+        tuel=FakeTuel(),
+    )
+    caps = adapter.inspect()
+    # A binary on disk never proves tenancy access; unknown stays unknown.
+    assert caps.level(Feature.API) is CapabilityLevel.UNKNOWN
+    assert caps.level(Feature.EXECUTION) is CapabilityLevel.UNKNOWN
+    assert not caps.supports(Feature.API)
+    assert not caps.supports(Feature.EXECUTION)
+    assert caps.details["oci"]["config_present"] is False
+    assert caps.resources == {}
+    assert any("config" in item.lower() for item in caps.limitations)
+
+
+def test_oci_execute_translates_to_cli_argv_with_profile_and_session():
+    tuel = FakeTuel()
+    adapter = OCIProviderAdapter(
+        "oci-tenancy-a", "OCI Tenancy A",
+        oci_path="/opt/oci/bin/oci", profile="AUDIT",
+        config_dir="/home/audit/.oci", tuel=tuel,
+    )
+    result = adapter.execute(ExecutionRequest(
+        argv=("ce", "instance", "list", "--compartment-id", "ocid1.x"),
+        session_id="s7", input_text="ignored", timeout_s=9,
+        env={"EXTRA": "1"},
+    ))
+    assert result.ok
+    sent = tuel.requests[0]
+    assert sent.argv == (
+        "/opt/oci/bin/oci", "ce", "instance", "list", "--compartment-id", "ocid1.x",
+    )
+    assert sent.session_id == "s7"
+    assert sent.timeout_s == 9
+    assert sent.env["OCI_CLI_PROFILE"] == "AUDIT"
+    assert sent.env["OCI_CLI_CONFIG_DIR"] == "/home/audit/.oci"
+    assert sent.env["EXTRA"] == "1"
+    # The profile travels via the environment, so a caller-supplied
+    # '--profile' in argv cannot override the adapter's configured profile.
+    assert "--profile" not in sent.argv
+
+
+@pytest.mark.parametrize("profile", ["", "-audit", "--profile"])
+def test_oci_profile_cannot_be_interpreted_as_an_option(profile):
+    with pytest.raises(ValueError, match="profile"):
+        OCIProviderAdapter(
+            "oci-tenancy-a", "OCI Tenancy A", oci_path="/usr/bin/oci", profile=profile,
+        )
+
+
+def test_oci_adapter_registers_with_provider_registry():
+    registry = ProviderRegistry()
+    adapter = OCIProviderAdapter("oci-tenancy-a", "OCI Tenancy A", oci_path=None)
+    registry.register(adapter)
+    assert registry.get("oci-tenancy-a") is adapter
+
+
+@pytest.mark.skipif(shutil.which("oci") is None, reason="oci CLI not installed")
+def test_oci_real_cli_help_executes_when_installed():
+    """Evidence path: run the actual installed oci binary through a real Tuel."""
+    adapter = OCIProviderAdapter("oci-local", "OCI Local")
+    result = adapter.execute(ExecutionRequest(argv=("--help",), timeout_s=60))
+    assert result.status is ExecutionStatus.COMPLETED
+    assert result.exit_code == 0
+    assert "oci" in result.stdout.lower()

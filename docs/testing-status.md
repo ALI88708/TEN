@@ -62,6 +62,25 @@ Artifacts uploaded: `ten-Windows x64-bundle`, `ten-Linux x86_64-bundle`,
 - Skipped-test counts for that run are not recoverable from run metadata;
   the skip classes of the same suites are listed under local verification.
 
+### First verification run of the fixes on this branch (2026-12-24)
+
+| Field | Value |
+|---|---|
+| Run URL | https://github.com/ALI88708/TEN/actions/runs/51574974238 |
+| Run ID | `51574974238` |
+| Commit | `1fca698` (steps 1–3: threading fix, docs, Python matrix) |
+| Result | **success — all 7 jobs green** |
+
+Job detail: the 4-OS matrix (Windows x64, Linux x86_64, macOS Intel,
+macOS Apple Silicon — Python 3.14) plus the new `python-compat` job
+(Python 3.11/3.12/3.13 on Linux). The first attempt of this run had one
+failure — Windows x64, step "Runtime tests" — with no runtime code changed
+on the branch and all six other jobs green; GitHub job logs for that attempt
+are auth-gated and were not retrievable. The failed job was re-run and
+passed, giving the final all-green result above. This is recorded as an
+apparent runner flake, not as a fixed defect; the session tripwire
+(section 1) will attribute any recurrence to a named test.
+
 ## 2. Python compatibility — official supported range: 3.11–3.14
 
 | Package | Declared `requires-python` | Evidence |
@@ -76,14 +95,17 @@ Artifacts uploaded: `ten-Windows x64-bundle`, `ten-Linux x86_64-bundle`,
 - CI coverage: the existing 4-OS matrix runs Python **3.14** (unchanged
   successful matrix); the `python-compat` job added 2026-12-24 on this
   branch runs **3.11, 3.12, and 3.13** on Linux x86_64 with the full
-  Core/Controller/Runtime/MESH suites. Its first run is pending.
+  Core/Controller/Runtime/MESH suites; run `51574974238` was green on all
+  three (and on the 4-OS matrix) — see section 1.
 - Minimum-version evidence: the audit sandbox runs Python 3.11.2 and the
   full local suites pass on it (section below).
 
 ## 3. Local verification (audit sandbox, 2026-12-24)
 
-Sandbox: Debian 12, Python 3.11.2, no display, no `tkinter`, no KVM, no QEMU,
-no `CAP_NET_ADMIN`.
+Sandbox: Debian 12, Python 3.11.2, no display, no `tkinter`, no KVM, no
+`CAP_NET_ADMIN`. QEMU was not preinstalled; a source-built QEMU 8.2.0 was
+added later the same day and is covered separately in section 5 (counts in
+section 3 are the pre-QEMU baseline, kept as recorded).
 
 | Suite | Passed | Failed | Skipped |
 |---|---:|---:|---:|
@@ -117,3 +139,118 @@ Still required before any platform moves to Verified:
 `docs/platform-compatibility.md` records CI evidence and physical-host
 evidence separately; a successful build or CI run alone never changes a
 platform to Verified.
+
+## 5. Real QEMU and Linux guest verification (audit sandbox, 2026-12-24)
+
+This section records **real-execution evidence** obtained inside the audit
+sandbox (Debian 12 container, 2 cores, no `/dev/kvm`). It upgrades the QEMU
+and QCOW2 rows from "skipped — binary absent" to executed evidence, and it
+does **not** touch physical-host, Windows-guest, KVM, or SENTRY status, which
+remain as stated in section 4.
+
+### 5.1 Toolchain actually built and run (not mocks)
+
+All components were compiled from source in the sandbox because no package
+manager and no release-asset downloads are available there:
+
+| Component | Version | Source | Notes |
+|---|---|---|---|
+| QEMU (system + img) | 8.2.0 | `qemu/qemu` tag `v8.2.0` | `x86_64-softmmu`, TCG, VNC (nettle/DES password), slirp 4.8 `-nic user`, seccomp `-sandbox`, qcow2, QMP |
+| Linux kernel | 6.6.0 | `torvalds/linux` tag `v6.6` | config generated with `kconfiglib` (sandbox has no flex/bison), `tinyconfig`-derived fragment, serial console + initramfs |
+| libfdt | 1.6.0 | `islet-project/assets` vendored dtc (library only) | qemu `fdt=system` |
+| glib / pixman / pcre2 / zlib / libffi / pkgconf | 2.74.3 / 0.46.4 / 10.50 / 1.3.1 / 3.2 / 3.0.11 | upstream sources | qemu build deps |
+| libslirp | 4.8.0 | `mirror/vbox` vendored tree | TEN `network="restricted"` path (`-nic user,...,restrict=on`) |
+| nettle headers | 3.8.1 | `gnutls/nettle` tag `nettle_3.8.1_release_20220727` | VNC `set_password` needs DES-ECB |
+| bubblewrap | 0.13.2 | `containers/bubblewrap` | TEN terminal sandbox (`bwrap`) |
+| busybox (guest) | 1.35.0 static | npm `busybox-static` | guest userland in initramfs |
+
+### 5.2 Real guest boot evidence
+
+Command: `qemu-system-x86_64 -machine pc -m 256M -kernel bzImage -initrd
+initramfs.cpio.gz -append "console=ttyS0" -serial stdio -no-reboot` (TCG).
+
+Raw console log: `docs/evidence/qemu-tcg-guest-boot-2026-12-24.log`.
+
+Observed in that log, in order: kernel decompression, `Linux version 6.6.0`,
+e820/ACPI/TSC bring-up, `Run /init as init process`, then the guest-side
+markers `TEN-GUEST-BOOT-OK`, `TEN-GUEST-UID`, `TEN-GUEST-BUSYBOX-OK`,
+`TEN-GUEST-POWEROFF`, and `reboot: Restarting system`. QEMU then exited with
+status 0 (`-no-reboot`). This is a real kernel booting real guest userspace
+over emulated serial — not a mock.
+
+### 5.3 TEN suites executed against that real QEMU (2026-12-24)
+
+| Suite | Result | Notes |
+|---|---|---|
+| `packages/ten-runtime/tests/test_qemu_real.py` | **9 passed, 1 skipped** | skip = OVMF/UEFI not present in sandbox |
+| `packages/ten-runtime/tests/test_e2e_local.py` | **10 passed, 0 failed** | real QEMU + websockify + AuthProxy + bwrap terminal |
+| full `packages/ten-runtime` | **616 passed, 7 skipped** | baseline without QEMU was 595 passed / 28 skipped; the +21 are QEMU-gated tests that now genuinely execute |
+| full `packages/ten-controller` (step 1 evidence) | 280 passed, 15 skipped | Tk tests skip headless; run under Xvfb in CI |
+| `packages/ten-core`, `packages/ten-mesh` | 36/3, 43/0 | unchanged |
+
+QEMU-gated tests now exercised for real include: start/monitor/QMP/VNC-RFB
+handshake with VNC password (`set_password` over DES), port-5900 fallback,
+orphan-QEMU refusal, qcow2 disk boot (`qemu-img create` + attach), Q35
+machine start, private QMP socket directory, metrics while running, and the
+end-to-end session path (`TEN READY` → pairing → terminal command inside a
+bubblewrap sandbox).
+
+### 5.4 QCOW2 transfers and snapshots (step 6 scope)
+
+- **Real**: `tek_runtime/disk.py` shells out to `qemu-img create/check/info/
+  convert`; the suites above ran those paths against qemu-img **8.2.0**
+  (disk create+boot, `qemu-img check` validation, invalid-image rejection,
+  export convert).
+- **Not real yet**: `tests/test_snapshots.py` and `tests/test_snapshot_*.py`
+  drive `SnapshotManager` with a `FakeQemuImg` runner and byte-fixture
+  disks. Save/restore of snapshots **on a running real guest** is therefore
+  still PENDING and is not claimed here.
+
+### 5.5 Explicit non-claims (unchanged from section 4)
+
+- **KVM / physical host**: not available (`/dev/kvm` absent, `CapEff=0`);
+  everything above ran under **TCG**. CI green or TCG boot never changes a
+  platform to Verified.
+- **Windows guest**: no reachable ISO in this sandbox — not booted.
+- **SENTRY (step 5)**: not attempted; needs `CAP_NET_ADMIN`, nftables,
+  dnsmasq — absent here. Simulated `TEN_SENTRY_REAL_TESTS` results are not
+  treated as verification.
+- **UEFI/OVMF**: not present; the single skipped `test_qemu_real` case is
+  the UEFI boot test.
+- VNC evidence is the RFB handshake + password path used by TEN, not a
+  full interactive desktop session.
+
+### 5.6 Reproduction requirements used in this sandbox
+
+`qemu-system-x86_64`, `qemu-img`, `websockify`, `bwrap` on `PATH`;
+`TEN_TERMINAL_WORKSPACE` set to a narrow writable directory; Python 3.11 with
+`pytest`, `pytest-timeout`, `websocket-client`, `cryptography`, `psutil`.
+
+## 6. First real provider adapter — OCI (step 7, 2026-12-24)
+
+What was added (Core untouched; `tek_*` imports and the adapter contract
+preserved):
+
+- `packages/ten-core/tek_core/providers/oci.py` — `OCIProviderAdapter`
+  wrapping the **official Oracle Cloud `oci` CLI** as the real local
+  client, mirroring the existing SSH adapter discipline: no invented API,
+  credential, tenancy, or resource; profile passed via `OCI_CLI_PROFILE`
+  environment (argv cannot override it); capability observations stay
+  `unknown` until a real tenancy probe runs.
+- Exported from `tek_core.providers` and registrable via
+  `ProviderRegistry` without any Core change.
+
+Evidence:
+
+| Suite | Result |
+|---|---|
+| `packages/ten-core/tests/test_providers.py` | **15 passed** (7 new OCI tests: unavailable path, honest-unknown inspection, argv/env translation, profile option-injection guard, registry wiring, real-CLI execution) |
+| full `packages/ten-core` | **44 passed, 3 skipped** |
+| `test_oci_real_cli_help_executes_when_installed` | ran the actually installed `oci` **3.99.1** binary through a real `Tuel` — `COMPLETED`, exit code 0 (skipped automatically in CI, where the CLI is not installed) |
+
+Explicit non-claims: **no live OCI tenancy API call was made** — the sandbox
+has no OCI credentials. This adapter is contract-complete and locally
+executed against the real CLI; it is **not** recorded as a verified OCI
+provider. Live-tenancy `inspect()`/`execute()` verification is PENDING on a
+credentialed host, consistent with the rule that a provider name in code or
+docs never equals provider support.
