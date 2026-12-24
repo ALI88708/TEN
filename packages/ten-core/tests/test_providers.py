@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import shutil
+from pathlib import Path
 
 import pytest
 
@@ -167,7 +168,8 @@ def test_oci_execute_translates_to_cli_argv_with_profile_and_session():
     assert sent.session_id == "s7"
     assert sent.timeout_s == 9
     assert sent.env["OCI_CLI_PROFILE"] == "AUDIT"
-    assert sent.env["OCI_CLI_CONFIG_DIR"] == "/home/audit/.oci"
+    # Compare as paths: str(Path(...)) is OS-native (backslashes on Windows).
+    assert Path(sent.env["OCI_CLI_CONFIG_DIR"]) == Path("/home/audit/.oci")
     assert sent.env["EXTRA"] == "1"
     # The profile travels via the environment, so a caller-supplied
     # '--profile' in argv cannot override the adapter's configured profile.
