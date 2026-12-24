@@ -57,3 +57,38 @@ jobs:
           name: ten-${{ matrix.label }}-bundle
           path: dist/platform/
           if-no-files-found: error
+
+  # Official supported Python range is 3.11-3.14. The 4-OS matrix above
+  # covers 3.14; this job tests the declared minimum (3.11) and the
+  # intermediate versions on Linux. Ten-core/ten-runtime metadata is
+  # >=3.11 (enum.StrEnum / datetime.UTC), controller and mesh >=3.11.
+  python-compat:
+    name: Python ${{ matrix.python }} (Linux x86_64)
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.12', '3.13']
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Linux display dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk xvfb
+          sudo apt-get install -y gir1.2-webkit2-4.0 || sudo apt-get install -y gir1.2-webkit2-4.1
+      - name: Install Python dependencies
+        run: python -m pip install pywebview psutil cryptography pytest pytest-timeout setuptools wheel
+      - name: Install TEN packages
+        run: python -m pip install -e ./packages/ten-core -e ./packages/ten-controller -e ./packages/ten-runtime -e ./packages/ten-mesh
+      - name: Core tests
+        run: python -m pytest packages/ten-core -q --no-header -p no:cacheprovider -o addopts=""
+      - name: Controller tests (Xvfb)
+        run: xvfb-run -a python -m pytest packages/ten-controller -q --no-header -p no:cacheprovider -o addopts="" --timeout=120
+      - name: Runtime tests
+        run: python -m pytest packages/ten-runtime -q --no-header -p no:cacheprovider -o addopts="" --timeout=120
+      - name: MESH tests
+        run: python -m pytest packages/ten-mesh -q --no-header -p no:cacheprovider -o addopts="" --timeout=120

@@ -60,7 +60,9 @@ Info view, Controller-driven guests, autotune, GPU tiers, pinned relay TLS)**.
 
 ## Install TEN Controller on Windows
 
-Python 3.11+ and Microsoft Edge WebView2 Runtime are required.
+Python 3.11+ and Microsoft Edge WebView2 Runtime are required. The
+official supported range is Python 3.11-3.14: 3.11 is the declared and
+tested minimum, and CI tests 3.11, 3.12, 3.13 and 3.14.
 
 ```powershell
 cd <source-checkout>

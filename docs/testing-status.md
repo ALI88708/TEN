@@ -62,7 +62,25 @@ Artifacts uploaded: `ten-Windows x64-bundle`, `ten-Linux x86_64-bundle`,
 - Skipped-test counts for that run are not recoverable from run metadata;
   the skip classes of the same suites are listed under local verification.
 
-## 2. Local verification (audit sandbox, 2026-12-24)
+## 2. Python compatibility — official supported range: 3.11–3.14
+
+| Package | Declared `requires-python` | Evidence |
+|---|---|---|
+| ten-core | `>=3.11` | corrected from `>=3.10`: uses `enum.StrEnum` (3.11+) |
+| ten-runtime | `>=3.11` | corrected from `>=3.10`: uses `enum.StrEnum`, `datetime.UTC` |
+| ten-controller | `>=3.11` | unchanged |
+| ten-mesh | `>=3.11` | unchanged |
+
+- Declared minimum: **3.11** (matches `README.md` and
+  `docs/runtime-bootstrap-design.md`; no 3.12+ APIs exist in the packages).
+- CI coverage: the existing 4-OS matrix runs Python **3.14** (unchanged
+  successful matrix); the `python-compat` job added 2026-12-24 on this
+  branch runs **3.11, 3.12, and 3.13** on Linux x86_64 with the full
+  Core/Controller/Runtime/MESH suites. Its first run is pending.
+- Minimum-version evidence: the audit sandbox runs Python 3.11.2 and the
+  full local suites pass on it (section below).
+
+## 3. Local verification (audit sandbox, 2026-12-24)
 
 Sandbox: Debian 12, Python 3.11.2, no display, no `tkinter`, no KVM, no QEMU,
 no `CAP_NET_ADMIN`.
@@ -84,7 +102,7 @@ Skip reasons (local):
   `CAP_NET_ADMIN`), QEMU/e2e tests (`qemu-system-x86_64` + `websockify`
   absent), real Cloudflare tunnel NOT_RUN, and other platform-gated cases.
 
-## 3. Physical-host verification — not established
+## 4. Physical-host verification — not established
 
 Still required before any platform moves to Verified:
 

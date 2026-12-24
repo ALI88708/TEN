@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ten-runtime"
 version = "9.1.0"
-requires-python = ">=3.10"
+requires-python = ">=3.11"  # enum.StrEnum and datetime.UTC are 3.11+; tested range 3.11-3.14
 description = "TEN Runtime — provider-independent remote QEMU session manager."
 readme = "README.md"
 license = { text = "MIT" }

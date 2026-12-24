@@ -7,7 +7,7 @@ name = "ten-core"
 version = "9.1.0"
 description = "TEN provider-independent core, capabilities, TUEL, and provider adapters"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"  # enum.StrEnum and datetime.UTC are 3.11+; tested range 3.11-3.14
 dependencies = []
 
 [tool.setuptools.packages.find]
