@@ -6,6 +6,7 @@ path under test; qemu-img (when present) only adds a deeper check.
 from __future__ import annotations
 
 import json
+import shutil
 import struct
 
 import pytest
@@ -155,6 +156,14 @@ def test_import_sanitizes_the_source_name(tmp_path, monkeypatch):
 
 def test_list_library_returns_only_valid_files(tmp_path, monkeypatch):
     monkeypatch.setattr("tek_controller.qcow2.documents_dir", lambda: tmp_path / "docs")
+    # Hermetic against a qemu-img installed on the developer's PATH: this
+    # test validates the header parser, and qemu-img correctly rejects the
+    # synthetic header-only image (no refcount table), which would skip it.
+    real_which = shutil.which
+    monkeypatch.setattr(
+        "tek_controller.qcow2.shutil.which",
+        lambda name: None if name == "qemu-img" else real_which(name),
+    )
     library = storage_dir()
     write_qcow2(library / "good.qcow2")
     (library / "broken.qcow2").write_bytes(b"junk")
