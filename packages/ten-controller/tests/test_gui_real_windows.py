@@ -38,8 +38,10 @@ def app(tmp_path):
 
 
 def pump(app, predicate, timeout=8.0):
-    """Run the real Tk mainloop until `predicate()` or timeout (the app's worker threads call
-    root.after(), which Tk only allows while a mainloop is running)."""
+    """Run the real Tk mainloop until `predicate()` or timeout.
+
+    The app's worker threads post callbacks through UiMarshaler instead of
+    root.after(); the marshaler's ticker drains them while this loop runs."""
     end = time.time() + timeout
 
     def tick():
@@ -463,8 +465,7 @@ def test_snapshots_dialog_lists_and_creates_via_signed_actions(app, monkeypatch)
     monkeypatch.setattr(
         "tek_controller.views.snapshots_dialog.snapshot_action", fake_action,
     )
-    # Worker threads may only call root.after() once a mainloop has run.
-    pump(app, lambda: False, timeout=0.05)
+    # Workers post through UiMarshaler; no mainloop priming is needed.
     dialog = SnapshotsDialog(app)
     try:
         assert pump(app, lambda: dialog._listbox.size() > 0)

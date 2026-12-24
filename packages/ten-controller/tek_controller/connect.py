@@ -9,7 +9,7 @@ BUG A — Lambda closure (Python 3 exception scoping):
   causing a silent `NameError`.  Error callbacks never fire; the UI stays on
   "Fetching…" indefinitely.
   FIX: capture the exception before the except block exits:
-    `except ConnectError as exc: _e=exc; self.root.after(0, lambda e=_e: cb(e))`
+    `except ConnectError as exc: _e=exc; self.post(lambda e=_e: cb(e))`
   (This fix lives in app.py where the lambda is built; connect.py documents it here.)
 
 BUG B — SSL ALPN / HTTP-version mismatch with Cloudflare:

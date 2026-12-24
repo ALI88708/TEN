@@ -294,7 +294,10 @@ class PluginManager:
             finally:
                 done.set()
 
-        self.app.root.after(0, run)
+        # app.post marshals onto the main thread even when no mainloop is
+        # running; root.after() from this reader thread would raise
+        # RuntimeError: main thread is not in main loop.
+        self.app.post(run)
         if not done.wait(timeout=30):
             raise PluginError("UI_TIMEOUT", "The UI did not answer in time.")
         if "error" in box:

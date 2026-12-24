@@ -23,6 +23,7 @@ from tek_controller.connect import (
     ConnectError, build_kickoff_url, control_vm, fetch_control,
     fetch_descriptor, fetch_metrics, fetch_status,
 )
+from tek_controller.uimarshal import UiMarshaler
 from tek_controller.views.info import InfoView
 from tek_controller.views.control_panel import ControlPanelView
 from tek_controller.views.terminal_window import TerminalWindow
@@ -87,6 +88,9 @@ class TekControllerApp:
         create_delay_ms: int = 650,
     ) -> None:
         self.root = root
+        # Worker threads must never touch Tk: every cross-thread callback goes
+        # through this queue (see tek_controller.uimarshal for the root cause).
+        self._ui = UiMarshaler(root)
         theme.init_fonts(root)
 
         self.settings_path = (
@@ -478,9 +482,9 @@ class TekControllerApp:
             try:
                 result = apikey_sync(secret, host, cookie, scheme=scheme)
             except ConnectError as exc:
-                self.root.after(0, lambda e=exc: self._on_api_key_error(e, True))
+                self.post(lambda e=exc: self._on_api_key_error(e, True))
                 return
-            self.root.after(0, lambda: self._on_api_key_synced(result, host))
+            self.post(lambda: self._on_api_key_synced(result, host))
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -537,9 +541,9 @@ class TekControllerApp:
             try:
                 result = rotate_api_key(secret, host, cookie, scheme=scheme)
             except ConnectError as exc:
-                self.root.after(0, lambda e=exc: self._on_api_key_error(e, automatic))
+                self.post(lambda e=exc: self._on_api_key_error(e, automatic))
                 return
-            self.root.after(0, lambda: self._on_api_key_rotated(result, host, automatic))
+            self.post(lambda: self._on_api_key_rotated(result, host, automatic))
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -643,7 +647,7 @@ class TekControllerApp:
         def _fetch() -> None:
             # Phase 1: connecting to tunnel
             def _phase(msg: str, code: str) -> None:
-                self.root.after(0, lambda m=msg, c=code:
+                self.post(lambda m=msg, c=code:
                     self.connection_view.set_status(m, code=c))
 
             _phase("AUTHENTICATING → Requesting descriptor…", "AUTHENTICATING")
@@ -659,16 +663,16 @@ class TekControllerApp:
                 # exits, so a plain `lambda: cb(exc)` raises NameError.
                 # Capture it in the default argument before the block exits.
                 _exc = exc
-                self.root.after(0, lambda e=_exc: self._on_fetch_error(e))
+                self.post(lambda e=_exc: self._on_fetch_error(e))
                 return
             except Exception as exc:  # noqa: BLE001 - never leave the UI stuck on "AUTHENTICATING"
                 _exc = ConnectError(
                     "INTERNAL_ERROR",
                     f"Unexpected {type(exc).__name__} while fetching the descriptor: {exc}",
                 )
-                self.root.after(0, lambda e=_exc: self._on_fetch_error(e))
+                self.post(lambda e=_exc: self._on_fetch_error(e))
                 return
-            self.root.after(0, lambda: self._on_fetch_ok(secret, host, desc_dict))
+            self.post(lambda: self._on_fetch_ok(secret, host, desc_dict))
 
         threading.Thread(target=_fetch, daemon=True).start()
 
@@ -897,7 +901,7 @@ class TekControllerApp:
                             f"Uploading QCOW2… {done / 1024**3:.1f}/"
                             f"{total / 1024**3:.1f} GB"
                         )
-                        self.root.after(0, lambda t=text: on_progress(t))
+                        self.post(on_progress, text)
 
                     disk_id = upload_disk(
                         secret, host, _cookie, qcow2.path,
@@ -909,25 +913,23 @@ class TekControllerApp:
                     payload["disk_gb"] = 0
                 status = provisioner.run(
                     payload,
-                    on_progress=lambda text: self.root.after(
-                        0, lambda t=text: on_progress(t)
-                    ),
+                    on_progress=lambda text: self.post(on_progress, text),
                 )
             except ConnectError as exc:
                 _exc = exc   # Python deletes `exc` after the except block
-                self.root.after(0, lambda e=_exc: on_error(e))
+                self.post(lambda e=_exc: on_error(e))
                 return
             except Exception as exc:  # noqa: BLE001 - never strand the dialog
                 _exc = ConnectError(
                     "INTERNAL_ERROR",
                     f"Unexpected {type(exc).__name__} while provisioning: {exc}",
                 )
-                self.root.after(0, lambda e=_exc: on_error(e))
+                self.post(lambda e=_exc: on_error(e))
                 return
-            self.root.after(0, lambda: on_done(status))
+            self.post(lambda: on_done(status))
             # Refresh the descriptor: guest.state becomes booting/ready, which
             # unlocks Open Display through the normal fetch path.
-            self.root.after(0, self._on_guest_booted)
+            self.post(self._on_guest_booted)
 
         threading.Thread(target=_work, daemon=True).start()
 
@@ -1024,14 +1026,13 @@ class TekControllerApp:
 
         def report(message, percent) -> None:
             progress(message, percent)
-            self.root.after(0, lambda m=message: self.dashboard.log(m))
+            self.post(lambda m=message: self.dashboard.log(m))
 
         info = export_and_download(
             secret, host, cookie, scheme=self._live_scheme(), progress=report,
         )
         folder = info.path.parent
-        self.root.after(
-            0,
+        self.post(
             lambda: self.dashboard.log(
                 f"Saved {info.path.name} to {folder}. Opening the folder…"
             ),
@@ -1210,8 +1211,8 @@ class TekControllerApp:
                     )
                     state = result.get("status")
                     if state in ("completed", "failed"):
-                        self.root.after(
-                            0, lambda r=result: self._on_vm_action_result(action, r)
+                        self.post(
+                            lambda r=result: self._on_vm_action_result(action, r)
                         )
                         return
                     if time.monotonic() >= deadline:
@@ -1221,16 +1222,18 @@ class TekControllerApp:
                     time.sleep(0.5)
             except ConnectError as exc:
                 _exc = exc
-                self.root.after(
-                    0, lambda e=_exc: self._on_vm_action_error(action, e.code, e.message)
+                self.post(
+                    lambda e=_exc: self._on_vm_action_error(
+                        action, e.code, e.message
+                    )
                 )
             except Exception as exc:  # noqa: BLE001 - never leave controls stuck
                 _exc = exc
-                self.root.after(
-                    0,
+                self.post(
                     lambda e=_exc: self._on_vm_action_error(
                         action, "INTERNAL_ERROR", f"{type(e).__name__}: {e}"
                     ),
+                    e=_exc,
                 )
 
         threading.Thread(target=_work, daemon=True).start()
@@ -1409,6 +1412,16 @@ class TekControllerApp:
             "Go to Connection, generate a secret, and fetch from a live runtime."
         )
 
+    def post(self, callback, /, *args, **kwargs) -> None:
+        """Run ``callback`` on the Tk main thread. Safe from any thread.
+
+        Worker threads must use this instead of ``root.after()``: Tk raises
+        ``RuntimeError: main thread is not in main loop`` for cross-thread
+        calls made while ``mainloop()`` is not running (the CI warning fixed
+        by tek_controller.uimarshal).
+        """
+        self._ui.post(callback, *args, **kwargs)
+
     def close(self) -> None:
         if self._create_job is not None:
             self.root.after_cancel(self._create_job)
@@ -1425,4 +1438,7 @@ class TekControllerApp:
             self._export_bridge.stop()
             self._export_bridge = None
         self.plugin_manager.close()
+        # Stop the UI marshaler before destroying the interpreter; worker
+        # threads posting after this point are dropped, never raised.
+        self._ui.close()
         self.root.destroy()

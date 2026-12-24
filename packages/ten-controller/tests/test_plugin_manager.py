@@ -38,6 +38,9 @@ def fake_app(tmp_path):
         descriptor=None, _live_host="", root=None,
         settings=Settings(), settings_path=tmp_path / "settings.json",
         vm_action=lambda action: None,
+        # Stand-in for TekControllerApp.post: the real one marshals onto the
+        # Tk main thread; the fake has no Tk, so run inline.
+        post=lambda callback, *args, **kwargs: callback(*args, **kwargs),
     )
 
 

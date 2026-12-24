@@ -30,7 +30,9 @@ def app(tmp_path):
 
 
 def pump(app, predicate, timeout=8.0):
-    """Run the real Tk mainloop until predicate() (workers use root.after)."""
+    """Run the real Tk mainloop until predicate().
+
+    Workers post through UiMarshaler; its ticker drains them in this loop."""
     end = time.time() + timeout
 
     def tick():

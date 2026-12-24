@@ -22,11 +22,22 @@ P = theme.PALETTE
 
 
 def _ui_call(widget, fn) -> None:
-    try:
-        widget.after(0, fn)
-    except (tk.TclError, RuntimeError):
-        # The window (or the whole mainloop) may be gone when a worker finishes.
-        pass
+    """Queue `fn` onto the main thread from a worker thread.
+
+    Workers must never call widget.after() directly: _tkinter raises
+    `RuntimeError: main thread is not in main loop` for cross-thread calls
+    made while mainloop() is not running. The app's UiMarshaler owns the
+    queue; callbacks posted after close are dropped, never raised.
+    """
+    app = getattr(widget, "app", None)
+    if app is not None:
+        app.post(fn)
+        return
+    if threading.current_thread() is threading.main_thread():
+        try:
+            widget.after(0, fn)
+        except tk.TclError:
+            pass  # the window is gone
 
 
 class Qcow2Dialog(tk.Toplevel):

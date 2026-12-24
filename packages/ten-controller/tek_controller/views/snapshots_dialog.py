@@ -106,13 +106,13 @@ class SnapshotsDialog(tk.Toplevel):
                 )
             except ConnectError as exc:
                 _exc = exc
-                self.app.root.after(0, lambda e=_exc: self._failed(e))
+                self.app.post(lambda e=_exc: self._failed(e))
                 return
             except Exception as exc:  # noqa: BLE001 - never strand the dialog
                 _exc = ConnectError("INTERNAL_ERROR", f"{type(exc).__name__}: {exc}")
-                self.app.root.after(0, lambda e=_exc: self._failed(e))
+                self.app.post(lambda e=_exc: self._failed(e))
                 return
-            self.app.root.after(0, lambda: self._succeeded(action, result))
+            self.app.post(lambda: self._succeeded(action, result))
 
         threading.Thread(target=work, daemon=True).start()
 
